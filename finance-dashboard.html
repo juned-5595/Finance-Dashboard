@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Finance Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.3.4/vue.global.prod.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0a0c10;
+      --bg-card: #11141c;
+      --bg-card2: #161a24;
+      --bg-hover: #1c2130;
+      --border: #1e2535;
+      --accent: #6c63ff;
+      --accent2: #00e5a0;
+      --accent3: #ff6b6b;
+      --accent4: #f7b731;
+      --text-primary: #eef0f6;
+      --text-secondary: #7a8399;
+      --text-muted: #3d4560;
+      --sidebar-width: 240px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display { font-family: 'Syne', sans-serif; }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ─── LAYOUT ─── */
+    .app-shell { display: flex; min-height: 100vh; position: relative; }
+
+    /* ─── SIDEBAR ─── */
+    .sidebar {
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      width: var(--sidebar-width);
+      min-height: 100vh;
+      position: fixed;
+      left: 0; top: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 200;
+      transition: transform 0.3s ease;
+    }
+
+    /* Mobile: sidebar slides in as drawer */
+    @media (max-width: 767px) {
+      .sidebar {
+        transform: translateX(-100%);
+        box-shadow: 4px 0 32px rgba(0,0,0,0.6);
+      }
+      .sidebar.open { transform: translateX(0); }
+    }
+
+    /* Tablet: icon-only collapsed sidebar */
+    @media (min-width: 768px) and (max-width: 1023px) {
+      :root { --sidebar-width: 64px; }
+      .sidebar { width: 64px; }
+      .nav-label, .nav-badge, .sidebar-logo-text, .sidebar-user-info { display: none; }
+      .sidebar-logo { justify-content: center; padding: 20px 0 12px; }
+      .nav-item { justify-content: center; padding: 10px; margin: 2px 6px; }
+      .sidebar-user { justify-content: center; padding: 12px; }
+      .sidebar-user .user-avatar { margin: 0; }
+      .nav-section-label { display: none; }
+    }
+
+    /* Desktop: full sidebar */
+    @media (min-width: 1024px) {
+      .sidebar { transform: none !important; }
+    }
+
+    /* Backdrop for mobile drawer */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 199;
+    }
+    @media (max-width: 767px) {
+      .sidebar-backdrop.open { display: block; }
+    }
+
+    /* ─── MAIN CONTENT ─── */
+    .main-content {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      padding: 28px 32px;
+      min-width: 0;
+      transition: margin-left 0.3s ease;
+    }
+
+    @media (max-width: 767px) {
+      .main-content { margin-left: 0; padding: 16px; }
+    }
+
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .main-content { padding: 20px 20px; }
+    }
+
+    /* ─── NAV ITEMS ─── */
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      margin: 2px 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: all 0.18s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .nav-item.active { background: rgba(108, 99, 255, 0.15); color: var(--accent); }
+
+    /* ─── TOP BAR ─── */
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-title { font-size: 26px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em; }
+    .topbar-sub   { color: var(--text-secondary); font-size: 14px; margin-top: 3px; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    @media (max-width: 480px) {
+      .topbar { flex-direction: column; }
+      .topbar-title { font-size: 20px; }
+      .topbar-sub   { font-size: 13px; }
+      .topbar-actions { width: 100%; justify-content: flex-end; }
+    }
+
+    /* ─── HAMBURGER (mobile only) ─── */
+    .hamburger {
+      display: none;
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s;
+    }
+    .hamburger:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 767px) { .hamburger { display: flex; } }
+
+    /* ─── STAT CARDS GRID ─── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 900px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .stat-grid { grid-template-columns: 1fr; gap: 12px; } }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .stat-card:hover { border-color: rgba(108,99,255,0.3); transform: translateY(-2px); }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-color, #6c63ff), transparent);
+      opacity: 0.6;
+    }
+
+    @media (max-width: 520px) {
+      .stat-card { padding: 16px 18px; }
+      .stat-value { font-size: 20px !important; }
+    }
+
+    /* ─── FILTERS ROW ─── */
+    .filters-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .filter-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    @media (max-width: 600px) {
+      .search-box-wrap { width: 100%; }
+      .search-box { width: 100% !important; }
+    }
+
+    /* ─── CONTENT GRID (table + sidebar) ─── */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) { .content-grid { grid-template-columns: 1fr 260px; } }
+    @media (max-width: 900px)  { .content-grid { grid-template-columns: 1fr; } }
+
+    /* ─── RIGHT COLUMN ─── */
+    .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+    /* On tablet/mobile, stack donut + activity horizontally if space allows */
+    @media (min-width: 600px) and (max-width: 900px) {
+      .right-col { flex-direction: row; }
+      .right-col > * { flex: 1; min-width: 0; }
+    }
+
+    /* ─── TABLE ─── */
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .table-card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Responsive table: hide less-important columns on smaller screens */
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .data-table th {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 10px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(30,37,53,0.5);
+      transition: background 0.15s;
+    }
+    .data-table tr:hover td { background: var(--bg-hover); }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    /* Hide columns progressively */
+    @media (max-width: 900px) {
+      .col-team { display: none; }
+    }
+    @media (max-width: 700px) {
+      .col-expense { display: none; }
+      .data-table th, .data-table td { padding: 12px 12px; }
+    }
+    @media (max-width: 520px) {
+      .col-date   { display: none; }
+      .data-table th, .data-table td { padding: 10px 10px; }
+      .data-table td { font-size: 12.5px; }
+    }
+
+    /* Scrollable table wrapper for very small screens */
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    /* ─── CARDS (donut, activity) ─── */
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .panel-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    /* ─── BADGES ─── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: 'Syne', sans-serif;
+    }
+
+    /* ─── PROGRESS ─── */
+    .progress-wrap { background: var(--bg-hover); border-radius: 99px; height: 5px; flex: 1; overflow: hidden; }
+    .progress-bar  { height: 100%; border-radius: 99px; transition: width 0.8s cubic-bezier(0.34,1.56,0.64,1); }
+
+    /* ─── AVATAR STACK ─── */
+    .avatar-stack { display: flex; }
+    .avatar-stack .av {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-card);
+      margin-left: -8px;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .avatar-stack .av:first-child { margin-left: 0; }
+
+    /* ─── SPARKLINE ─── */
+    .sparkline { overflow: visible; }
+
+    /* ─── DONUT ─── */
+    .donut-segment { transition: opacity 0.2s; cursor: pointer; }
+    .donut-segment:hover { opacity: 0.8; }
+
+    /* ─── BUTTONS ─── */
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+      transition: background 0.18s, transform 0.15s, box-shadow 0.18s;
+      box-shadow: 0 4px 16px rgba(108,99,255,0.3);
+      white-space: nowrap;
+    }
+    .btn-primary:hover { background: #7b74ff; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(108,99,255,0.45); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.07); }
+    .btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .filter-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: 'Syne', sans-serif;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      background: var(--bg-card2);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-chip.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.1); }
+
+    /* ─── SEARCH ─── */
+    .search-box {
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.18s;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .search-box::placeholder { color: var(--text-muted); }
+
+    /* ─── NOTIFICATION ─── */
+    .notif-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      position: absolute;
+      top: 2px; right: 2px;
+    }
+    .notif-panel {
+      position: fixed;
+      top: 64px; right: 16px;
+      width: min(300px, calc(100vw - 32px));
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      z-index: 300;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+      animation: fadeUp 0.2s ease;
+    }
+
+    /* ─── MODAL ─── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 400;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      width: 100%;
+      max-width: 420px;
+      animation: fadeUp 0.25s ease;
+    }
+
+    /* ─── PAGINATION ─── */
+    .pagination {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    @media (max-width: 480px) {
+      .pagination { flex-direction: column; gap: 8px; align-items: flex-start; }
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.45s ease forwards; }
+    .delay-1 { animation-delay: 0.05s; opacity: 0; }
+    .delay-2 { animation-delay: 0.12s; opacity: 0; }
+    .delay-3 { animation-delay: 0.19s; opacity: 0; }
+    .delay-4 { animation-delay: 0.26s; opacity: 0; }
+
+    /* ─── BREAKPOINT INDICATOR (dev helper) ─── */
+    .bp-badge {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(108,99,255,0.9);
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 99px;
+      z-index: 9999;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Breakpoint indicator -->
+  <div class="bp-badge">{{ breakpointLabel }}</div>
+
+  <!-- Sidebar backdrop (mobile) -->
+  <div class="sidebar-backdrop" :class="{open: sidebarOpen}" @click="sidebarOpen=false"></div>
+
+  <div class="app-shell">
+
+    <!-- ─── SIDEBAR ─── -->
+    <aside class="sidebar" :class="{open: sidebarOpen}">
+      <div class="sidebar-logo" style="padding:20px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;">
+        <div style="width:34px;height:34px;flex-shrink:0;border-radius:10px;background:linear-gradient(135deg,#6c63ff,#a78bfa);display:flex;align-items:center;justify-content:center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <span class="sidebar-logo-text" style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary);">Finance</span>
+      </div>
+
+      <nav style="flex:1;padding:12px 0;overflow-y:auto;">
+        <div class="nav-section-label" style="padding:0 16px;margin-bottom:4px;">
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);font-family:'Syne',sans-serif;">Main</span>
+        </div>
+        <a v-for="item in navItems.slice(0,5)" :key="item.label"
+           class="nav-item" :class="{active: activeNav===item.label}"
+           @click="activeNav=item.label; sidebarOpen=false" title="{{item.label}}">
+          <span v-html="item.icon" style="width:18px;height:18px;display:flex;align-items:center;flex-shrink:0;"></span>
+          <span class="nav-label">{{item.label}}</span>
+          <span class="nav-badge" v-if="item.badge" style="margin-left:auto;background:rgba(108,99,255,0.2);color:var(--accent);border-radius:99px;font-size:10px;font-weight:700;padding:2px 7px;font-family:'Syne',sans-serif;">{{item.badge}}</span>
+        </a>
+
+        <div class="nav-section-label" style="padding:14px 16px 4px;">
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);font-family:'Syne',sans-serif;">Settings</span>
+        </div>
+        <a v-for="item in navItems.slice(5)" :key="item.label"
+           class="nav-item" :class="{active: activeNav===item.label}"
+           @click="activeNav=item.label; sidebarOpen=false" :title="item.label">
+          <span v-html="item.icon" style="width:18px;height:18px;display:flex;align-items:center;flex-shrink:0;"></span>
+          <span class="nav-label">{{item.label}}</span>
+        </a>
+      </nav>
+
+      <div style="padding:14px;border-top:1px solid var(--border);">
+        <div class="sidebar-user" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:background 0.15s;" @mouseenter="$event.currentTarget.style.background='var(--bg-hover)'" @mouseleave="$event.currentTarget.style.background='transparent'">
+          <div class="user-avatar" style="width:34px;height:34px;flex-shrink:0;border-radius:10px;background:linear-gradient(135deg,#6c63ff44,#a78bfa44);border:1px solid rgba(108,99,255,0.3);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--accent);">NK</div>
+          <div class="sidebar-user-info" style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Shaikh Juned</div>
+            <div style="font-size:11px;color:var(--text-muted);">shaikh@org.app</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ─── MAIN ─── -->
+    <main class="main-content">
+
+      <!-- Top Bar -->
+      <div class="fade-up delay-1 topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <!-- Hamburger: mobile only -->
+          <button class="hamburger" @click="sidebarOpen=true" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 class="topbar-title">Welcome back, Shaikh</h1>
+            <p class="topbar-sub">Track, manage and publish your financial projects.</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div style="position:relative;">
+            <button class="btn-ghost" style="padding:9px;border-radius:10px;" @click="showNotif=!showNotif">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </button>
+            <span class="notif-dot"></span>
+            <div class="notif-panel" v-if="showNotif">
+              <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;">Notifications</span>
+                <span style="font-size:11px;color:var(--accent);cursor:pointer;font-weight:600;">Mark all read</span>
+              </div>
+              <div v-for="n in notifications" :key="n.id" style="padding:12px 16px;border-bottom:1px solid rgba(30,37,53,0.5);display:flex;gap:10px;cursor:pointer;transition:background 0.15s;" @mouseenter="$event.currentTarget.style.background='var(--bg-hover)'" @mouseleave="$event.currentTarget.style.background='transparent'">
+                <div :style="`width:8px;height:8px;border-radius:50%;background:${n.color};margin-top:5px;flex-shrink:0;`"></div>
+                <div>
+                  <div style="font-size:13px;color:var(--text-primary);font-weight:500;">{{n.title}}</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">{{n.time}}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="btn-primary" @click="showModal=true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span style="display:none;" class="btn-text-full">Create Project</span>
+            <span class="btn-text-short" style="display:inline;">New</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stat Cards -->
+      <div class="fade-up delay-2 stat-grid">
+        <div v-for="(card, i) in statCards" :key="i" class="stat-card" :style="`--accent-color:${card.color};`">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--text-secondary);font-family:'Syne',sans-serif;letter-spacing:0.02em;">{{card.label}}</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;">
+            <div>
+              <div style="display:flex;align-items:baseline;gap:4px;">
+                <div class="stat-value" style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--text-primary);letter-spacing:-0.03em;line-height:1;">{{card.value}}</div>
+                <div v-if="card.period" style="font-family:'Syne',sans-serif;font-size:14px;font-weight:600;color:var(--text-secondary);">{{card.period}}</div>
+              </div>
+              <div style="margin-top:8px;display:flex;align-items:center;gap:6px;">
+                <span :style="`background:${card.change>0?'rgba(0,229,160,0.12)':'rgba(255,107,107,0.12)'};color:${card.change>0?'var(--accent2)':'var(--accent3)'};border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;font-family:'Syne',sans-serif;`">
+                  {{card.change>0?'↑':'↓'}} {{Math.abs(card.change)}}%
+                </span>
+                <span style="font-size:12px;color:var(--text-muted);">vs last month</span>
+              </div>
+            </div>
+            <svg class="sparkline" width="80" height="44" viewBox="0 0 80 44" style="flex-shrink:0;">
+              <defs>
+                <linearGradient :id="`sg${i}`" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" :stop-color="card.color" stop-opacity="0.3"/>
+                  <stop offset="100%" :stop-color="card.color" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path :d="card.fillPath" :fill="`url(#sg${i})`"/>
+              <path :d="card.linePath" fill="none" :stroke="card.color" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle :cx="card.dotX" :cy="card.dotY" r="3" :fill="card.color"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="fade-up delay-3 filters-row">
+        <div class="filter-chips">
+          <span style="font-size:12px;color:var(--text-muted);font-family:'Syne',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Filter:</span>
+          <span v-for="chip in filters" :key="chip.label" class="filter-chip" :class="{active:chip.active}" @click="toggleFilter(chip)">
+            {{chip.label}}
+            <svg v-if="chip.active" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </span>
+        </div>
+        <div class="search-box-wrap" style="position:relative;">
+          <svg style="position:absolute;left:11px;top:50%;transform:translateY(-50%);" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-box" v-model="search" placeholder="Search projects..." style="padding-left:34px;width:220px;"/>
+        </div>
+      </div>
+
+      <!-- Content Grid -->
+      <div class="fade-up delay-4 content-grid">
+
+        <!-- Table -->
+        <div class="table-card">
+          <div class="table-card-header">
+            <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;">Your Transactions</span>
+            <button class="btn-ghost" style="padding:6px 12px;font-size:12px;">Export</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th class="col-date">Date</th>
+                  <th class="col-expense">Expense</th>
+                  <th class="col-team">Team</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in filteredProjects" :key="p.name">
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <div :style="`width:32px;height:32px;border-radius:9px;background:${p.bg};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;border:1px solid ${p.border};`">{{p.icon}}</div>
+                      <div>
+                        <div style="font-weight:600;color:var(--text-primary);font-size:13.5px;">{{p.name}}</div>
+                        <div style="font-size:11.5px;color:var(--text-muted);">{{p.url}}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span style="font-weight:600;color:var(--text-primary);font-family:'Syne',sans-serif;">₹{{p.amount}}</span>
+                  </td>
+                  <td class="col-date">
+                    <div style="font-size:13px;color:var(--text-primary);">{{p.published}}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">By {{p.by}}</div>
+                  </td>
+                  <td class="col-expense" style="min-width:140px;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <div class="progress-wrap">
+                        <div class="progress-bar" :style="`width:${p.usage}%;background:${p.usage>80?'var(--accent2)':p.usage>50?'var(--accent)':'var(--accent4)'};`"></div>
+                      </div>
+                      <span style="font-size:12px;font-weight:600;font-family:'Syne',sans-serif;color:var(--text-primary);min-width:30px;">{{p.usage}}%</span>
+                    </div>
+                  </td>
+                  <td class="col-team">
+                    <div class="avatar-stack">
+                      <div v-for="(av, ai) in p.team.slice(0,4)" :key="ai" class="av" :style="`background:${av.bg};color:${av.color};font-family:'Syne',sans-serif;`">{{av.initials}}</div>
+                      <div v-if="p.team.length>4" class="av" style="background:var(--bg-hover);color:var(--text-muted);font-family:'Syne',sans-serif;">+{{p.team.length-4}}</div>
+                    </div>
+                  </td>
+                  <td>
+                    <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);padding:4px;transition:color 0.15s;" @mouseenter="$event.currentTarget.style.color='var(--accent)'" @mouseleave="$event.currentTarget.style.color='var(--text-muted)'">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <div style="display:flex;gap:8px;">
+              <button class="btn-ghost" style="padding:6px 14px;font-size:12px;" @click="page=Math.max(1,page-1)" :disabled="page===1">Previous</button>
+              <button class="btn-ghost" style="padding:6px 14px;font-size:12px;" @click="page=Math.min(10,page+1)" :disabled="page===10">Next</button>
+            </div>
+            <span style="font-size:12.5px;color:var(--text-muted);font-family:'Syne',sans-serif;">Page {{page}} of 10</span>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div class="right-col">
+
+          <!-- Donut -->
+          <div class="panel-card">
+            <div class="panel-title">Balance trend</div>
+            <div style="display:flex;justify-content:center;margin-bottom:16px;">
+              <svg width="140" height="140" viewBox="0 0 140 140">
+                <g transform="translate(70,70)">
+                  <circle cx="0" cy="0" r="46" fill="var(--bg-base)" />
+                  <path v-for="(seg, si) in donutSegments" :key="si" class="donut-segment"
+                    :d="seg.path" :fill="seg.color" :opacity="hoveredSeg===si?0.8:1"
+                    @mouseenter="hoveredSeg=si" @mouseleave="hoveredSeg=null" />
+                  <text x="0" y="-6" text-anchor="middle" fill="var(--text-primary)" font-family="Syne,sans-serif" font-size="18" font-weight="800">{{hoveredSeg!==null?donutSegments[hoveredSeg].pct+'%':'68%'}}</text>
+                  <text x="0" y="12" text-anchor="middle" fill="var(--text-muted)" font-family="DM Sans,sans-serif" font-size="10">{{hoveredSeg!==null?donutSegments[hoveredSeg].label:'Active'}}</text>
+                </g>
+              </svg>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div v-for="(seg, si) in donutSegments" :key="si" style="display:flex;align-items:center;gap:8px;cursor:pointer;" @mouseenter="hoveredSeg=si" @mouseleave="hoveredSeg=null">
+                <div :style="`width:10px;height:10px;border-radius:3px;background:${seg.color};flex-shrink:0;`"></div>
+                <span style="font-size:12.5px;color:var(--text-secondary);flex:1;">{{seg.label}}</span>
+                <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:12.5px;color:var(--text-primary);">{{seg.pct}}%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Activity -->
+          <div class="panel-card">
+            <div class="panel-title">Spending breakdown</div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div v-for="act in activity" :key="act.label" style="display:flex;align-items:center;gap:10px;">
+                <div :style="`width:34px;height:34px;border-radius:9px;background:${act.bg};display:flex;align-items:center;justify-content:center;flex-shrink:0;`" v-html="act.icon"></div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:13px;color:var(--text-primary);font-weight:500;">{{act.label}}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">{{act.time}}</div>
+                </div>
+                <span :style="`font-size:12px;font-weight:700;font-family:'Syne',sans-serif;color:${act.valColor};`">{{act.val}}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div style="height:32px;"></div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div v-if="showModal" class="modal-overlay" @click.self="showModal=false">
+    <div class="modal-box">
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:18px;margin-bottom:6px;">New Project</div>
+      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:22px;">Set up a new financial project to track and manage.</div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);font-family:'Syne',sans-serif;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:6px;">Project Name</label>
+          <input v-model="newProject.name" class="search-box" style="width:100%;padding:10px 14px;" placeholder="e.g. Revenue Tracker"/>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);font-family:'Syne',sans-serif;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:6px;">URL</label>
+          <input v-model="newProject.url" class="search-box" style="width:100%;padding:10px 14px;" placeholder="myapp.io"/>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);font-family:'Syne',sans-serif;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:6px;">Status</label>
+          <select v-model="newProject.status" class="search-box" style="width:100%;padding:10px 14px;appearance:none;">
+            <option>Live</option><option>Dev</option><option>Paused</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:24px;">
+        <button class="btn-ghost" style="flex:1;justify-content:center;" @click="showModal=false">Cancel</button>
+        <button class="btn-primary" style="flex:1;justify-content:center;" @click="createProject">Create Project</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+
+createApp({
+  setup() {
+    const activeNav   = ref('Home');
+    const search      = ref('');
+    const page        = ref(1);
+    const showModal   = ref(false);
+    const showNotif   = ref(false);
+    const hoveredSeg  = ref(null);
+    const sidebarOpen = ref(false);
+    const newProject  = ref({ name:'', url:'', status:'Dev' });
+    const windowWidth = ref(window.innerWidth);
+
+    const breakpointLabel = computed(() => {
+      const w = windowWidth.value;
+      if (w < 480)  return '📱 Mobile (< 480px)';
+      if (w < 768)  return '📱 Mobile (< 768px)';
+      if (w < 1024) return '📟 Tablet (768–1023px)';
+      return '🖥 Desktop (≥ 1024px)';
+    });
+
+    function onResize() { windowWidth.value = window.innerWidth; }
+    onMounted(()  => window.addEventListener('resize', onResize));
+    onUnmounted(()=> window.removeEventListener('resize', onResize));
+
+    const navItems = [
+      { label:'Home',      icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>` },
+      { label:'Category',  icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>` },
+      { label:'Database',  icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`, badge:'3' },
+      { label:'Team',      icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
+      { label:'Expenses',  icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>` },
+      { label:'Billing',   icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>` },
+      { label:'Resources', icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>` },
+      { label:'Support',   icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>` },
+      { label:'Settings',  icon:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>` },
+    ];
+
+    function makePaths(pts, W=80) {
+      const xs = pts.map((_, i) => i * (W/(pts.length-1)));
+      const min = Math.min(...pts), max = Math.max(...pts);
+      const ys = pts.map(v => 4 + (1-(v-min)/(max-min||1))*36);
+      let d = `M ${xs[0]} ${ys[0]}`;
+      for(let i=1;i<xs.length;i++) d += ` C ${xs[i-1]+9} ${ys[i-1]} ${xs[i]-9} ${ys[i]} ${xs[i]} ${ys[i]}`;
+      let f = d + ` L ${xs[xs.length-1]} 44 L ${xs[0]} 44 Z`;
+      return { linePath: d, fillPath: f, dotX: xs[xs.length-1], dotY: ys[ys.length-1] };
+    }
+
+    const statCards = [
+      { label:'Total Balance', value:'₹1,21,420', change:40, color:'#6c63ff', ...makePaths([30,45,35,60,42,70,55,80]) },
+      { label:'Income',        value:'₹10,210',  period:'/mth', change:-10, color:'#ff6b6b', ...makePaths([80,65,70,45,60,40,55,38]) },
+      { label:'Expenses',      value:'₹13,231',  period:'/mth', change:20,  color:'#00e5a0', ...makePaths([20,30,25,38,28,45,35,52]) },
+    ];
+
+    const filters = ref([
+      { label:'All time',  active:true },
+      { label:'US, AU +4', active:true },
+      { label:'Live only', active:false },
+      { label:'High usage',active:false },
+    ]);
+
+    const avatarSets = [
+      [{initials:'RG',bg:'#2d1f6e',color:'#a78bfa'},{initials:'NK',bg:'#1a3a2a',color:'#4ade80'},{initials:'AS',bg:'#3a1a1a',color:'#f87171'},{initials:'PK',bg:'#1a2f3a',color:'#60a5fa'},{initials:'MR',bg:'#2d2a1a',color:'#fbbf24'}],
+      [{initials:'NK',bg:'#1a3a2a',color:'#4ade80'},{initials:'RG',bg:'#2d1f6e',color:'#a78bfa'},{initials:'JS',bg:'#3a1a2d',color:'#f472b6'},{initials:'AK',bg:'#1a3a38',color:'#2dd4bf'},{initials:'VR',bg:'#2a1a3a',color:'#c084fc'}],
+    ];
+
+    const projects = ref([
+      { name:'Catalog',   url:'catalogapp.io',  icon:'🔵', bg:'rgba(108,99,255,0.12)', border:'rgba(108,99,255,0.2)', amount:'12,390', published:'21 hours ago',      by:'Rubal Gulati', usage:60, team:avatarSets[0] },
+      { name:'Capsule',   url:'getcapsule.com', icon:'💠', bg:'rgba(0,229,160,0.1)',   border:'rgba(0,229,160,0.2)', amount:'48,901', published:'28-Feb-2023',        by:'Nitish Kumar',  usage:78, team:avatarSets[1] },
+      { name:'Command+R', url:'cmdr.ai',        icon:'🔶', bg:'rgba(247,183,49,0.1)', border:'rgba(247,183,49,0.2)',amount:'91,802', published:'27-Feb-2023',        by:'Nitish Kumar',  usage:38, team:avatarSets[0] },
+      { name:'Hourglass', url:'hourglass.app',  icon:'⏳', bg:'rgba(0,229,160,0.1)',  border:'rgba(0,229,160,0.2)', amount:'54,001', published:'25-Feb-2023',        by:'Nitish Kumar',  usage:66, team:avatarSets[1] },
+      { name:'Layers',    url:'getlayers.io',   icon:'🟣', bg:'rgba(192,132,252,0.1)',border:'rgba(192,132,252,0.2)',amount:'31,010', published:'25-Feb-2023',       by:'Nitish Kumar',  usage:91, team:avatarSets[0] },
+      { name:'Orion',     url:'orion.finance',  icon:'🌐', bg:'rgba(255,107,107,0.1)',border:'rgba(255,107,107,0.2)',amount:'41,000', published:'20-Feb-2023',       by:'Sarah K.',      usage:22, team:avatarSets[1] },
+    ]);
+
+    const filteredProjects = computed(() =>
+      projects.value.filter(p => p.name.toLowerCase().includes(search.value.toLowerCase()))
+    );
+
+    // Donut
+    const donutData = [
+      { label:'Live',   pct:68, color:'#6c63ff' },
+      { label:'Dev',    pct:20, color:'#00e5a0' },
+      { label:'Paused', pct:12, color:'#ff6b6b' },
+    ];
+    function describeArc(cx,cy,r,s,e){
+      const toR = a => a*Math.PI/180;
+      const x1=cx+r*Math.cos(toR(s)),y1=cy+r*Math.sin(toR(s));
+      const x2=cx+r*Math.cos(toR(e)),y2=cy+r*Math.sin(toR(e));
+      return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${e-s>180?1:0} 1 ${x2} ${y2} Z`;
+    }
+    let cum = -90;
+    const donutSegments = donutData.map(d => {
+      const sweep = d.pct*3.6, gap = 4;
+      const path = describeArc(0,0,62,cum+gap/2,cum+sweep-gap/2);
+      cum += sweep;
+      return { ...d, path };
+    });
+
+    const activity = [
+      { label:'New deployment', time:'2 min ago', val:'+1', valColor:'var(--accent2)', bg:'rgba(0,229,160,0.1)', icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00e5a0" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>` },
+      { label:'Team invite sent', time:'18 min ago', val:'×2', valColor:'var(--accent)', bg:'rgba(108,99,255,0.1)', icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>` },
+      { label:'Usage threshold', time:'1 hr ago', val:'91%', valColor:'var(--accent4)', bg:'rgba(247,183,49,0.1)', icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f7b731" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>` },
+      { label:'Build failed', time:'3 hr ago', val:'Error', valColor:'var(--accent3)', bg:'rgba(255,107,107,0.1)', icon:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>` },
+    ];
+
+    const notifications = [
+      { id:1, title:'Layers usage hit 91%',        time:'Just now',   color:'var(--accent4)' },
+      { id:2, title:'Capsule deployed successfully',time:'18 min ago', color:'var(--accent2)' },
+      { id:3, title:'New team member joined',       time:'1 hr ago',   color:'var(--accent)' },
+      { id:4, title:'Orion build failed',           time:'3 hr ago',   color:'var(--accent3)' },
+    ];
+
+    function toggleFilter(chip) { chip.active = !chip.active; }
+
+    function createProject() {
+      if(!newProject.value.name) return;
+      const icons = ['🟤','🔷','🟡','🟢'];
+      projects.value.push({
+        name: newProject.value.name,
+        url: newProject.value.url || 'example.io',
+        icon: icons[Math.floor(Math.random()*icons.length)],
+        bg:'rgba(108,99,255,0.1)', border:'rgba(108,99,255,0.2)',
+        status: newProject.value.status,
+        amount: '0',
+        published:'Just now', by:'You',
+        usage: Math.floor(Math.random()*80)+10,
+        team: avatarSets[0],
+      });
+      newProject.value = { name:'', url:'', status:'Dev' };
+      showModal.value = false;
+    }
+
+    return {
+      activeNav, navItems, statCards, filters, projects, filteredProjects,
+      search, page, showModal, showNotif, hoveredSeg, sidebarOpen,
+      newProject, donutSegments, activity, notifications,
+      toggleFilter, createProject, breakpointLabel
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
